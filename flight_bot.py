@@ -4,12 +4,13 @@ import os
 import requests
 
 WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL")
-AIRPORTS = ["BTS", "KRK", "VIE", "KTW"]
+AIRPORTS = ["VIE", "KSC", "BTS", "BRQ"]
 
-MAX_ROUND_TRIP_EUR = 70.0   # obojsmerné do 20 €
-MAX_ONE_WAY_EUR = 10.0      # jednosmerné do 10 € (zmeň na 20.0 ak chceš všetky)
+MAX_ROUND_TRIP_EUR = 45.0   # obojsmerné do 20 €
+MAX_ONE_WAY_EUR = 13.0      # jednosmerné do 10 €
 TRIP_DAYS_MIN = 2           # min. dĺžka výletu pre obojsmerné
-TRIP_DAYS_MAX = 6          # max. dĺžka výletu pre obojsmerné
+TRIP_DAYS_MAX = 6           # max. dĺžka výletu pre obojsmerné
+PING_PRICE_EUR = 10.0       # pri cene do 10 € pošle @everyone notifikáciu
 SEEN_FILE = "seen.json"
 
 HEADERS = {
@@ -30,11 +31,14 @@ def save_seen(seen):
     with open(SEEN_FILE, "w", encoding="utf-8") as f:
         json.dump(sorted(list(seen))[-1000:], f, indent=2)
 
-def send_discord(embed):
+def send_discord(embed, ping=False):
     if not WEBHOOK_URL:
         print("Chýba DISCORD_WEBHOOK_URL!")
         return
-    r = requests.post(WEBHOOK_URL, json={"embeds": [embed]}, timeout=15)
+    payload = {"embeds": [embed]}
+    if ping:
+        payload["content"] = "@everyone 🚨 **LETENKA DO 10 €!**"
+    r = requests.post(WEBHOOK_URL, json=payload, timeout=15)
     if r.status_code not in (200, 204):
         print(f"Discord chyba {r.status_code}: {r.text}")
 
@@ -62,7 +66,6 @@ def check_round_trip(origin, date_from, date_to_rt, date_in_from, date_in_to, se
         "adultPaxCount": 1,
         "currency": "EUR",
         "priceValueTo": int(MAX_ROUND_TRIP_EUR),
-        
     }
     try:
         r = requests.get(url, params=params, headers=HEADERS, timeout=20)
@@ -91,8 +94,16 @@ def check_round_trip(origin, date_from, date_to_rt, date_in_from, date_in_to, se
         if deal_id in seen:
             continue
 
-        tag = "🚨 ULTRA LOW-COST" if price <= 5 else "🔥 OBOJSMERNÁ"
-        color = 0xFF0000 if price <= 5 else 0x00C853
+        should_ping = price <= PING_PRICE_EUR
+        if price <= 2.0:
+            tag, color = "🚨🚨 MOŽNÁ CHYBA / CENTOVKA", 0xFF00FF
+        elif price <= 5.0:
+            tag, color = "🚨 ULTRA LOW-COST", 0xFF0000
+        elif should_ping:
+            tag, color = "🚨 OBOJSMERNÁ DO 10 €", 0xFF5722
+        else:
+            tag, color = "🔥 OBOJSMERNÁ", 0x00C853
+
         embed = {
             "title": f"{tag}: {origin} ⇄ {dest_name} ({dest}) za {price:.2f} {currency}",
             "url": booking_url(origin, dest, date_out, date_in),
@@ -103,7 +114,7 @@ def check_round_trip(origin, date_from, date_to_rt, date_in_from, date_in_to, se
                 {"name": "Cena", "value": f"**{price:.2f} {currency}**", "inline": True},
             ],
         }
-        send_discord(embed)
+        send_discord(embed, ping=should_ping)
         seen.add(deal_id)
         sent += 1
     return sent
@@ -145,8 +156,14 @@ def check_one_way(origin, date_from, date_to, seen):
         if deal_id in seen:
             continue
 
-        tag = "🚨 PÁR-EUROVÁ JEDNOSMERNÁ" if price <= 5 else "✈️ JEDNOSMERNÁ"
-        color = 0xFF0000 if price <= 5 else 0x2979FF
+        should_ping = price <= PING_PRICE_EUR
+        if price <= 2.0:
+            tag, color = "🚨🚨 CENTOVKA JEDNOSMERNÁ", 0xFF00FF
+        elif price <= 5.0:
+            tag, color = "🚨 PÁR-EUROVÁ JEDNOSMERNÁ", 0xFF0000
+        else:
+            tag, color = "✈️ JEDNOSMERNÁ DO 10 €", 0x2979FF
+
         embed = {
             "title": f"{tag}: {origin} → {dest_name} ({dest}) za {price:.2f} {currency}",
             "url": booking_url(origin, dest, date_out),
@@ -156,7 +173,7 @@ def check_one_way(origin, date_from, date_to, seen):
                 {"name": "Cena", "value": f"**{price:.2f} {currency}**", "inline": True},
             ],
         }
-        send_discord(embed)
+        send_discord(embed, ping=should_ping)
         seen.add(deal_id)
         sent += 1
     return sent
