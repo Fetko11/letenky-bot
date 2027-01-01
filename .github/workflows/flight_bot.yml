@@ -1,0 +1,39 @@
+name: Ryanair Flight Bot
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"   # každých 30 minút
+  workflow_dispatch:          # umožní spustiť manuálne jedným klikom
+
+permissions:
+  contents: write
+
+jobs:
+  check-flights:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install requests
+        run: pip install requests
+
+      - name: Run flight bot
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: python flight_bot.py
+
+      - name: Save seen deals
+        run: |
+          if [ -n "$(git status --porcelain seen.json)" ]; then
+            git config user.name "flight-bot"
+            git config user.email "bot@users.noreply.github.com"
+            git add seen.json
+            git commit -m "Update seen flights"
+            git push
+          fi
