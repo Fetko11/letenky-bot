@@ -40,7 +40,7 @@ def send_discord(embed):
 
 def booking_url(origin, dest, date_out, date_in=None):
     base = (
-        f"https://www.ryanair.com/sk/sk/trip/flights/select"
+        f"https://www.ryanair.com/gb/en/trip/flights/select"
         f"?adults=1&teens=0&children=0&infants=0"
         f"&dateOut={date_out}&originIata={origin}&destinationIata={dest}"
     )
