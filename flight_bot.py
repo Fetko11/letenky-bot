@@ -8,7 +8,7 @@ AIRPORTS = ["BTS", "KRK", "VIE", "KTW"]
 
 MAX_ROUND_TRIP_EUR = 20.0   # obojsmerné do 20 €
 MAX_ONE_WAY_EUR = 10.0      # jednosmerné do 10 € (zmeň na 20.0 ak chceš všetky)
-TRIP_DAYS_MIN = 1           # min. dĺžka výletu pre obojsmerné
+TRIP_DAYS_MIN = 2           # min. dĺžka výletu pre obojsmerné
 TRIP_DAYS_MAX = 14          # max. dĺžka výletu pre obojsmerné
 SEEN_FILE = "seen.json"
 
@@ -48,14 +48,14 @@ def booking_url(origin, dest, date_out, date_in=None):
         return base + f"&dateIn={date_in}&isReturn=true"
     return base + "&isReturn=false"
 
-def check_round_trip(origin, date_from, date_to, seen):
+def check_round_trip(origin, date_from, date_to_rt, date_in_from, date_in_to, seen):
     url = "https://www.ryanair.com/api/farfnd/v4/roundTripFares"
     params = {
         "departureAirportIataCode": origin,
         "outboundDepartureDateFrom": date_from,
-        "outboundDepartureDateTo": date_to,
-        "inboundDepartureDateFrom": date_from,
-        "inboundDepartureDateTo": date_to,
+        "outboundDepartureDateTo": date_to_rt,
+        "inboundDepartureDateFrom": date_in_from,
+        "inboundDepartureDateTo": date_in_to,
         "durationFrom": TRIP_DAYS_MIN,
         "durationTo": TRIP_DAYS_MAX,
         "market": "en-ie",
@@ -66,7 +66,9 @@ def check_round_trip(origin, date_from, date_to, seen):
     }
     try:
         r = requests.get(url, params=params, headers=HEADERS, timeout=20)
-        r.raise_for_status()
+        if not r.ok:
+            print(f"RT chyba pre {origin} ({r.status_code}): {r.text}")
+            return 0
         fares = r.json().get("fares", [])
     except Exception as e:
         print(f"RT chyba pre {origin}: {e}")
@@ -120,7 +122,9 @@ def check_one_way(origin, date_from, date_to, seen):
     }
     try:
         r = requests.get(url, params=params, headers=HEADERS, timeout=20)
-        r.raise_for_status()
+        if not r.ok:
+            print(f"OW chyba pre {origin} ({r.status_code}): {r.text}")
+            return 0
         fares = r.json().get("fares", [])
     except Exception as e:
         print(f"OW chyba pre {origin}: {e}")
@@ -160,13 +164,16 @@ def check_one_way(origin, date_from, date_to, seen):
 def main():
     today = datetime.date.today()
     date_from = today.isoformat()
-    date_to = (today + datetime.timedelta(days=365)).isoformat()
+    date_to_ow = (today + datetime.timedelta(days=360)).isoformat()
+    date_to_rt = (today + datetime.timedelta(days=180)).isoformat()
+    date_in_from = (today + datetime.timedelta(days=TRIP_DAYS_MIN)).isoformat()
+    date_in_to = (today + datetime.timedelta(days=180 + TRIP_DAYS_MAX)).isoformat()
 
     seen = load_seen()
     total_sent = 0
     for origin in AIRPORTS:
-        total_sent += check_round_trip(origin, date_from, date_to, seen)
-        total_sent += check_one_way(origin, date_from, date_to, seen)
+        total_sent += check_round_trip(origin, date_from, date_to_rt, date_in_from, date_in_to, seen)
+        total_sent += check_one_way(origin, date_from, date_to_ow, seen)
 
     save_seen(seen)
     print(f"Hotovo. Poslaných nových ponúk: {total_sent}")
