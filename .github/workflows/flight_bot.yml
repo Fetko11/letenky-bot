@@ -2,7 +2,7 @@ name: Ryanair Flight Bot
 
 on:
   schedule:
-    - cron: "*/30 * * * *"   # každých 30 minút
+   - cron: "*/10 * * * *"   # každých 10 minút (prípadne */5 * * * * pre 5 minút)
   workflow_dispatch:          # umožní spustiť manuálne jedným klikom
 
 permissions:
