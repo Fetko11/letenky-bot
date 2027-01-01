@@ -62,7 +62,7 @@ def check_round_trip(origin, date_from, date_to_rt, date_in_from, date_in_to, se
         "adultPaxCount": 1,
         "currency": "EUR",
         "priceValueTo": int(MAX_ROUND_TRIP_EUR),
-        "limit": 50,
+        
     }
     try:
         r = requests.get(url, params=params, headers=HEADERS, timeout=20)
