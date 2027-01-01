@@ -9,7 +9,7 @@ AIRPORTS = ["BTS", "KRK", "VIE", "KTW"]
 MAX_ROUND_TRIP_EUR = 70.0   # obojsmerné do 20 €
 MAX_ONE_WAY_EUR = 10.0      # jednosmerné do 10 € (zmeň na 20.0 ak chceš všetky)
 TRIP_DAYS_MIN = 2           # min. dĺžka výletu pre obojsmerné
-TRIP_DAYS_MAX = 14          # max. dĺžka výletu pre obojsmerné
+TRIP_DAYS_MAX = 6          # max. dĺžka výletu pre obojsmerné
 SEEN_FILE = "seen.json"
 
 HEADERS = {
